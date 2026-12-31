@@ -25,11 +25,13 @@ import java.util.Locale;
  */
 final class AppUpdater {
 
-    private static final String RELEASES = "https://github.com/GrollynTroll/Elnora/releases/download/";
+    /** Far above any real build; stops a runaway response from filling the device. */
+    private static final long MAX_BYTES = 200L * 1024 * 1024;
 
     private final AppCompatActivity activity;
     private final WebView webView;
     private boolean downloading = false;
+    private int progress = 0;
     /** A finished download waiting for the app to come back to the foreground. */
     private File pending = null;
 
@@ -40,8 +42,12 @@ final class AppUpdater {
 
     /** Must be called on the UI thread. */
     void start(String url) {
-        if (downloading) return;
-        if (url == null || !url.regionMatches(true, 0, RELEASES, 0, RELEASES.length())) {
+        if (downloading) {
+            // A screen opened after the download began still needs to hear about it.
+            report("downloading", progress);
+            return;
+        }
+        if (!ReleaseUrl.isOfficial(url)) {
             report("failed", 0);
             return;
         }
@@ -59,6 +65,7 @@ final class AppUpdater {
         }
         downloading = true;
         pending = null;
+        progress = 0;
         report("downloading", 0);
         new Thread(() -> download(url)).start();
     }
@@ -89,10 +96,14 @@ final class AppUpdater {
                 while ((read = in.read(buffer)) != -1) {
                     out.write(buffer, 0, read);
                     done += read;
+                    if (done > MAX_BYTES) throw new IOException("Download too large");
                     int percent = total > 0 ? (int) (done * 100 / total) : 0;
                     if (percent != shown) {
                         shown = percent;
-                        activity.runOnUiThread(() -> report("downloading", percent));
+                        activity.runOnUiThread(() -> {
+                            progress = percent;
+                            report("downloading", percent);
+                        });
                     }
                 }
             }

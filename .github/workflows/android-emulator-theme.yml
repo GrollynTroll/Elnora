@@ -9,6 +9,12 @@ on:
       - 'android/**'
       - 'e2e/android_theme_smoke.py'
       - '.github/workflows/android-emulator-theme.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app-ui/interface.html'
+      - 'android/**'
+      - '.github/workflows/android-emulator-theme.yml'
   workflow_dispatch:
 
 permissions:
